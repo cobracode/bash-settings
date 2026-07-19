@@ -625,7 +625,7 @@ function replayFunc {
     mpv --mute --loop "${LAST_PLAYED}" &
 }
 
-# vidHereFunc <dir>
+# vidHereNonRepeatingFunc <dir>
 function vidHereNonRepeatingFunc {
     local dir="$1"
     local listFile="${MARS}/list.txt"
@@ -705,7 +705,41 @@ EOF
 
 # vidHereFunc
 function vidHereFunc {
-    local dir="${MARS}/favs"
+    local dir="$1"
+    
+    while true; do
+        # 1. Find a random video
+        local vid="$(find "${dir}" -type f | sort -R | head -n 1)"
+        
+        # If no video is found, exit the loop to prevent an infinite loop
+        if [[ -z "$vid" ]]; then
+            echo "No videos found in ${dir}"
+            return 1
+        fi
+
+        # 2. Print the info before playing
+        ffprobe "${vid}" 2>/dev/null # Suppressing stderr makes output cleaner, optional
+        ls -lh "${vid}"
+        echo "\"${vid}\""
+
+        # 3. Play the video in the foreground
+        mpv --mute --loop "${vid}" 2>/dev/null
+        # local status=$?
+
+        # 4. Check the exit code. If it's 2, loop again. Otherwise, break.
+        if [[ $? -eq 0 ]]; then
+            break
+        fi
+        
+        echo "mpv failed. Trying next video..."
+    done
+}
+
+
+
+function vidHereFuncOld {
+    local dir="$1"
+    # local dir="${MARS}/favs"
     #local vid="$(find ${dir} -type f -size +1k -a \( -name 'Flash*' -o -iname '*.mpg' -o -iname '*.mpeg' -o -iname '*.mp4' -o -iname '*.wmv' -o -iname '*.flv' -o -name 'com.google.chrome*' \) | shuf -n 1)"
     local vid="$(find ${dir} -type l | sort -R | head -n 1)"
 
@@ -812,7 +846,6 @@ alias aid='awsIdentityFunc'
 
 
 
-
 # now taken care of upon Cursor installation
 #alias code='open -b com.microsoft.vscode'
 
@@ -845,7 +878,7 @@ alias spot='pushd ~/dev/repos/onthespot/src; python -m onthespot; popd'
 
 # Mac
 alias aliases='alias | sort'
-alias l='ls -alFGhrt'
+alias l='ls -alFGhrtL'
 alias history='history -500'
 alias networkUp='watch -n 3 ping -c 1 google.com'
 alias networkStats='networkStats'
@@ -903,7 +936,7 @@ alias combineVideoAudio='combineVideoAudioFunc'
 ## ffmpeg ------
 alias listCaptureDevices='ffmpeg -f avfoundation -list_devices true -i ""'
 
-alias vidHere='vidHereNonRepeatingFunc'
+alias vidHere='vidHereFunc'
 alias fav='vidHereFunc'
 alias replay='replayFunc'
 alias saveLastPlayed='saveLastPlayedFunc'
