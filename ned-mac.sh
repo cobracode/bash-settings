@@ -59,6 +59,90 @@ export EBOOKS="${HOME}/Library/Containers/com.amazon.Lassen/Data/Library/eBooks"
 
 
 
+# Aliases -------------------------------
+
+
+
+# now taken care of upon Cursor installation
+#alias code='open -b com.microsoft.vscode'
+
+alias S="source ${NED_MAC_PATH}"
+# alias S='source ~/.zprofile'
+
+# alias R='code(~/dev/repos/bash-settings)'
+# alias R='open -b com.microsoft.vscode ~/dev/repos/bash-settings'
+alias R="code ${BASH_SETTINGS_PATH}"
+
+alias ll='ls -alF'
+alias la='ls -A'
+
+alias cbrave="open -a 'Brave Browser' --args --disk-cache-dir=${BRAVE_RAM_CACHE}"
+alias cchrome="open -a 'Google Chrome' --args --disk-cache-dir=${CHROME_RAM_CACHE}"
+# alias clearBraveCache="rm -riv ${BRAVE_RAM_CACHE:?dflkdfjdk}/*"
+alias ramSize="du -h -d 1 ${RAM} | sort -h"
+alias getWeather='printf %s "${WEATHER}" | pbcopy'
+
+
+
+alias mpv='mpv --hwdec=videotoolbox'
+#alias Y='~/dev/repos/yt-dlp/dist/yt-dlp_macos_arm64 --no-mtime'
+alias Y='yt-dlp --no-mtime'
+alias python='python3'
+alias spot='pushd ~/dev/repos/onthespot/src; python -m onthespot; popd'
+
+# Linux
+#alias l='ls -a --classify --human-readable -l --reverse -t'
+
+# Mac
+alias aliases='alias | sort'
+alias l='ls -alFGhrtL'
+alias history='history -500'
+alias networkUp='watch -n 3 ping -c 1 google.com'
+alias networkStats='networkStats'
+alias publicIp='curl ifconfig.me'
+alias localIp='ipconfig getifaddr en0'
+alias t='my_traceroute'
+alias c='curl --connect-timeout 5 --verbose astro.com'
+alias brewSpace='du -sch $(brew --cellar)/*/* | sed "s|$(brew --cellar)/\([^/]*\)/.*|\1|" | sort -k1h'
+alias crypt="pushd ${REPO_PATH}/crypt; source .venv/bin/activate; python main.py & deactivate; popd"
+alias priv='open -a "Google Chrome" --args --incognito --enable-logging --v=1'
+alias flushDns='sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder'
+alias openHosts="sudo mv -v ${HOSTS_PATH} ${HOSTS_PATH}-open"
+alias closeHosts="sudo mv -v ${HOSTS_PATH}-open ${HOSTS_PATH}"
+alias checkHosts="head -n 50 ${HOSTS_PATH}"
+alias grepF='grep -F'
+
+# RAM Drive
+alias createRamdrive="zsh ${BASH_SETTINGS_PATH}/scripts/createRamdisk.zsh 8192"
+
+# Font smoothing
+alias checkFontSmoothing='defaults read -g AppleFontSmoothing'
+alias resetFontSmoothing='defaults delete -g AppleFontSmoothing'
+
+# Set value 0-3
+alias setFontSmoothing='defaults write -g AppleFontSmoothing -int '
+
+
+# Git --------
+alias ga='git add'
+alias gb='git branch -vvv'
+alias gba='git branch --all -vvv'
+alias gd='git diff'
+alias gs='git status'
+alias gf='git fetch --prune'
+alias gl='git log --oneline --graph'
+alias gsp='git stash save && git pull && git stash pop'
+alias gp='git pull'
+
+# Editing -------
+alias ffprobe='ffprobe -hide_banner'
+alias ffmpeg='ffmpeg -hide_banner'
+alias Yold='youtube-dl --no-overwrites --no-mtime'
+
+
+
+
+
 # Functions -----------------------------
 # function code {
 #     file = $1
@@ -240,13 +324,13 @@ function cutVideoFunc {
     local end="$3"
     local outputFile="$4"
 
-    local cmd="ffmpeg -i ${inputFile} -ss ${start} -to ${end} -c copy ${outputFile}"
+    local cmd="ffmpeg -i '${inputFile}' -ss ${start} -to ${end} -c copy ${outputFile}"
 
     printCommandHeader "${cmd}"
     eval "${cmd}"
 }
 
-function convertVideoTrackCrf {
+function convertVideoTrackCrfFunc {
     local duration=""
     local videoFilters=""
     local volumeDb=""
@@ -314,10 +398,12 @@ function convertVideoTrackCrf {
     fi
 
     if [[ -n "${duration}" ]]; then
-        cmd="ffmpeg -i ${mediaFile} ${videoFiltersArgs} -to ${duration} ${audioCodecArgs} -c:v hevc_videotoolbox -q:v ${crf} -tag:v hvc1 ${outputFile}"
+        cmd="ffmpeg -i ${mediaFile} ${videoFiltersArgs} -to ${duration} ${audioCodecArgs} -c:v libx265 -crf ${crf} -tag:v hvc1 ${outputFile}"
+        # cmd="ffmpeg -i ${mediaFile} ${videoFiltersArgs} -to ${duration} ${audioCodecArgs} -c:v hevc_videotoolbox -q:v ${crf} -tag:v hvc1 ${outputFile}"
         # cmd="ffmpeg -i ${mediaFile} -to ${duration} ${audioCodecArgs} -c:v libx265 -crf ${crf} -vf 'scale=-2:${height}, fps=${fps}' ${outputFile}"
     else
-        cmd="ffmpeg -i ${mediaFile} ${videoFiltersArgs} ${audioCodecArgs} -c:v hevc_videotoolbox -q:v ${crf} -tag:v hvc1 ${outputFile}"
+        cmd="ffmpeg -i ${mediaFile} ${videoFiltersArgs} ${audioCodecArgs} -c:v libx265 -crf ${crf} -tag:v hvc1 ${outputFile}"
+        # cmd="ffmpeg -i ${mediaFile} ${videoFiltersArgs} ${audioCodecArgs} -c:v hevc_videotoolbox -q:v ${crf} -tag:v hvc1 ${outputFile}"
         # cmd="ffmpeg -i ${mediaFile} ${audioCodecArgs} -c:v libx265 -crf ${crf} -vf 'scale=-2:${height}, fps=${fps}' ${outputFile}"
     fi
 
@@ -325,7 +411,7 @@ function convertVideoTrackCrf {
     eval "${cmd}"
 }
 
-function convertVideoTrack {
+function convertVideoTrackFunc {
     if [ "$#" -ne 5 ]; then
         echo 'convertVideoTrack <media file> <width> <fps> <bitrate> <output file>'
         return
@@ -575,7 +661,7 @@ function convertVideoFunc {
     fi
 }
 
-function moveLrfFiles {
+function moveLrfFilesFunc {
     local sourceDir="${1:-$(pwd)}"
     local destDir="lrf"
     local filePattern="*.LRF.mp4"
@@ -838,98 +924,27 @@ function networkStats {
     echo '========== END NETWORK STATISTICS =========='
 }
 
-# Aliases -------------------------------
+
+
+
+# FUNCTION ALIASES
+# must be declared after the functions
 
 # AWS
 # alias aid='aws sts get-caller-identity'
 alias aid='awsIdentityFunc'
-
-
-
-# now taken care of upon Cursor installation
-#alias code='open -b com.microsoft.vscode'
-
-alias S="source ${NED_MAC_PATH}"
-# alias S='source ~/.zprofile'
-
-# alias R='code(~/dev/repos/bash-settings)'
-# alias R='open -b com.microsoft.vscode ~/dev/repos/bash-settings'
-alias R="code ${BASH_SETTINGS_PATH}"
-
-alias ll='ls -alF'
-alias la='ls -A'
-
-alias cbrave="open -a 'Brave Browser' --args --disk-cache-dir=${BRAVE_RAM_CACHE}"
-alias cchrome="open -a 'Google Chrome' --args --disk-cache-dir=${CHROME_RAM_CACHE}"
-# alias clearBraveCache="rm -riv ${BRAVE_RAM_CACHE:?dflkdfjdk}/*"
-alias ramSize="du -h -d 1 ${RAM} | sort -h"
 alias setWeather='setWeatherFunc'
-alias getWeather='printf %s "${WEATHER}" | pbcopy'
 
-
-
-#alias Y='~/dev/repos/yt-dlp/dist/yt-dlp_macos_arm64 --no-mtime'
-alias Y='yt-dlp --no-mtime'
-alias python='python3'
-alias spot='pushd ~/dev/repos/onthespot/src; python -m onthespot; popd'
-
-# Linux
-#alias l='ls -a --classify --human-readable -l --reverse -t'
-
-# Mac
-alias aliases='alias | sort'
-alias l='ls -alFGhrtL'
-alias history='history -500'
-alias networkUp='watch -n 3 ping -c 1 google.com'
-alias networkStats='networkStats'
-alias publicIp='curl ifconfig.me'
-alias localIp='ipconfig getifaddr en0'
-alias t='my_traceroute'
-alias c='curl --connect-timeout 5 --verbose astro.com'
-alias brewSpace='du -sch $(brew --cellar)/*/* | sed "s|$(brew --cellar)/\([^/]*\)/.*|\1|" | sort -k1h'
-alias crypt="pushd ${REPO_PATH}/crypt; source .venv/bin/activate; python main.py & deactivate; popd"
-alias priv='open -a "Google Chrome" --args --incognito --enable-logging --v=1'
 alias previewRandomFile='previewRandomFileFunc'
-alias flushDns='sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder'
-alias openHosts="sudo mv -v ${HOSTS_PATH} ${HOSTS_PATH}-open"
-alias closeHosts="sudo mv -v ${HOSTS_PATH}-open ${HOSTS_PATH}"
-alias checkHosts="head -n 50 ${HOSTS_PATH}"
-alias grepF='grep -F'
 
-# RAM Drive
-alias createRamdrive="zsh ${BASH_SETTINGS_PATH}/scripts/createRamdisk.zsh 8192"
-
-# Font smoothing
-alias checkFontSmoothing='defaults read -g AppleFontSmoothing'
-alias resetFontSmoothing='defaults delete -g AppleFontSmoothing'
-
-# Set value 0-3
-alias setFontSmoothing='defaults write -g AppleFontSmoothing -int '
-
-
-# Git --------
-alias ga='git add'
-alias gb='git branch -vvv'
-alias gba='git branch --all -vvv'
-alias gd='git diff'
-alias gs='git status'
-alias gf='git fetch --prune'
-alias gl='git log --oneline --graph'
-alias gsp='git stash save && git pull && git stash pop'
-alias gp='git pull'
-
-# Editing -------
-alias ffprobe='ffprobe -hide_banner'
-alias ffmpeg='ffmpeg -hide_banner'
-alias Yold='youtube-dl --no-overwrites --no-mtime'
 alias extractAudio='extractAudioFunc'
 alias extractVideo='extractVideoFunc'
 alias shrinkAudio='shrinkAudioFunc'
 alias imageSong='imageSongFunc'
-alias moveLrfFiles='moveLrfFiles'
+alias moveLrfFiles='moveLrfFilesFunc'
 alias cutVideo='cutVideoFunc'
-alias convertVideoTrack='convertVideoTrack'
-alias convertVideoTrackCrf='convertVideoTrackCrf'
+alias convertVideoTrack='convertVideoTrackFunc'
+alias convertVideoTrackCrf='convertVideoTrackCrfFunc'
 alias convertVideo='convertVideoFunc'
 alias combineVideoAudio='combineVideoAudioFunc'
 
@@ -940,6 +955,7 @@ alias vidHere='vidHereFunc'
 alias fav='vidHereFunc'
 alias replay='replayFunc'
 alias saveLastPlayed='saveLastPlayedFunc'
+
 
 echo
 echo "   UPDATED NED-MAC SETTINGS   on $(date +%Y-%m-%d\ %H:%M:%S)"
