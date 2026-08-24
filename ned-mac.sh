@@ -16,6 +16,7 @@ IFS=$'\n\t'
 
 # Set variables ---------------------------
 
+export OBSIDIAN_VAULT="${HOME}/Documents/Obsidian Vault"
 export DEV_PATH="${HOME}/dev"
 export REPO_PATH="${DEV_PATH}/repos"
 export BASH_SETTINGS_PATH="${REPO_PATH}/bash-settings"
@@ -61,13 +62,12 @@ export EBOOKS="${HOME}/Library/Containers/com.amazon.Lassen/Data/Library/eBooks"
 
 # Aliases -------------------------------
 
-
-
 # now taken care of upon Cursor installation
 #alias code='open -b com.microsoft.vscode'
 
 alias S="source ${NED_MAC_PATH}"
 # alias S='source ~/.zprofile'
+
 
 # alias R='code(~/dev/repos/bash-settings)'
 # alias R='open -b com.microsoft.vscode ~/dev/repos/bash-settings'
@@ -148,6 +148,25 @@ alias Yold='youtube-dl --no-overwrites --no-mtime'
 #     file = $1
 #     open -b com.microsoft.vscode ${file}
 # }
+
+vaultBackupFunc() {
+    # Ensure the vault variable is set and exists
+    if [[ -z "${OBSIDIAN_VAULT}" ]] || [[ ! -d "${OBSIDIAN_VAULT}" ]]; then
+        echo "Error: OBSIDIAN_VAULT is not set or is not a valid directory." >&2
+        return 1
+    fi
+
+    # Use a subshell (...) so you don't even need pushd/popd; 
+    # it isolates the directory change completely.
+    (
+        cd "${OBSIDIAN_VAULT}/.." || exit 1
+        vault_name=$(basename "${OBSIDIAN_VAULT}")
+        zip -r "vault-$(date +%Y%m%d-%H%M%S).zip" "${vault_name}"
+    )
+}
+
+
+
 
 function printCommandHeader {
     local cmd="${1:-'NO COMMAND SPECIFIED'}"
@@ -929,6 +948,9 @@ function networkStats {
 
 # FUNCTION ALIASES
 # must be declared after the functions
+
+# Obsidian
+alias vaultBackup='vaultBackupFunc'
 
 # AWS
 # alias aid='aws sts get-caller-identity'
