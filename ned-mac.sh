@@ -16,12 +16,18 @@ IFS=$'\n\t'
 
 # Set variables ---------------------------
 
-export OBSIDIAN_VAULT="${HOME}/Documents/Obsidian Vault"
+export ICLOUD_PATH="${HOME}/Library/Mobile Documents/com~apple~CloudDocs"
+# export OBSIDIAN_VAULT="${HOME}/Documents/Obsidian Vault"
+export OBSIDIAN_VAULT="${ICLOUD_PATH}/../iCloud~md~obsidian/Documents/BaseVault"
 export DEV_PATH="${HOME}/dev"
 export REPO_PATH="${DEV_PATH}/repos"
 export BASH_SETTINGS_PATH="${REPO_PATH}/bash-settings"
 export NED_MAC_PATH="${BASH_SETTINGS_PATH}/ned-mac.sh"
 export HOSTS_PATH='/etc/hosts'
+export VOICE_MEMOS_PATH="${HOME}/Library/Group Containers/group.com.apple.VoiceMemos.shared/Recordings"
+
+# Bramble
+export SSH_AUTH_SOCK='/Users/guide/Library/Application Support/app.bramble.desktop/ssh-agent.sock'
 
 export MARS='UNDEFINED'
 WEATHER_FILE="${DEV_PATH}/.weather.dat"
@@ -32,7 +38,7 @@ export BRAVE_RAM_CACHE="${RAM}/brave-cache"
 export CHROME_RAM_CACHE="${RAM}/chrome-cache"
 
 # App cache dirs
-export SPOTIFY_CACHE=''
+export SPOTIFY_CACHE="${HOME}/Library/Caches/com.spotify.client"
 
 
 # Homebrew variables
@@ -40,10 +46,10 @@ eval "$(/opt/homebrew/bin/brew shellenv)"
 
 # original prompt:
 # PROMPT='%n@%m %1~ %#'
-# export PROMPT='%F{green}%n%f@%F{blue}%m%f:%F{cyan}%~%f$ '
-export PROMPT='%F{red}%h%f%F{blue}%n%f%?@%F{yellow}%~%f|%w|%*%# '
+#             DAW | TIME | CMD ID | RETURN VAL | PATH
+export PROMPT='%F{blue}%w%f|%F{green}%*%f|%F{yellow}%h%f|%F{red}%?%f|%F{cyan}%~%f: '
 
-# Update PATH
+# Update PATHl
 export PATH="${PATH}:${HOME}/dev/bin/ffmpeg"
 export PATH="${PATH}:${HOME}/.local/bin"
 
@@ -83,8 +89,9 @@ alias ramSize="du -h -d 1 ${RAM} | sort -h"
 alias getWeather='printf %s "${WEATHER}" | pbcopy'
 
 
+# ~/.conf/mpv/mpv.conf now sets this
+# alias mpv='mpv --hwdec=videotoolbox'
 
-alias mpv='mpv --hwdec=videotoolbox'
 #alias Y='~/dev/repos/yt-dlp/dist/yt-dlp_macos_arm64 --no-mtime'
 alias Y='yt-dlp --no-mtime'
 alias python='python3'
@@ -95,7 +102,7 @@ alias spot='pushd ~/dev/repos/onthespot/src; python -m onthespot; popd'
 
 # Mac
 alias aliases='alias | sort'
-alias l='ls -alFGhrtL'
+alias l='ls -alFGhrt'
 alias history='history -500'
 alias networkUp='watch -n 3 ping -c 1 google.com'
 alias networkStats='networkStats'
@@ -104,13 +111,15 @@ alias localIp='ipconfig getifaddr en0'
 alias t='my_traceroute'
 alias c='curl --connect-timeout 5 --verbose astro.com'
 alias brewSpace='du -sch $(brew --cellar)/*/* | sed "s|$(brew --cellar)/\([^/]*\)/.*|\1|" | sort -k1h'
-alias crypt="pushd ${REPO_PATH}/crypt; source .venv/bin/activate; python main.py & deactivate; popd"
+alias crypt="pushd ${REPO_PATH}/crypt; uv run python main.py &; popd"
+# alias crypt="pushd ${REPO_PATH}/crypt; source .venv/bin/activate; python main.py & deactivate; popd"
 alias priv='open -a "Google Chrome" --args --incognito --enable-logging --v=1'
 alias flushDns='sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder'
 alias openHosts="sudo mv -v ${HOSTS_PATH} ${HOSTS_PATH}-open"
 alias closeHosts="sudo mv -v ${HOSTS_PATH}-open ${HOSTS_PATH}"
 alias checkHosts="head -n 50 ${HOSTS_PATH}"
 alias grepF='grep -F'
+alias sizes='du -h -d 1 | sort -hr'
 
 # RAM Drive
 alias createRamdrive="zsh ${BASH_SETTINGS_PATH}/scripts/createRamdisk.zsh 8192"
@@ -149,6 +158,36 @@ alias Yold='youtube-dl --no-overwrites --no-mtime'
 #     open -b com.microsoft.vscode ${file}
 # }
 
+ip() {
+    local iface local_ip public_ip
+
+    # Primary interface used for default outbound traffic (e.g., en0, en1, utun*)
+    iface=$(route -n get default 2>/dev/null | awk '/interface:/ { print $2; exit }')
+
+    if [[ -n "$iface" ]]; then
+        local_ip=$(ipconfig getifaddr "$iface" 2>/dev/null)
+    fi
+
+    # Fallback: first non-loopback interface with an active IPv4 address
+    if [[ -z "$local_ip" ]]; then
+        local_ip=$(ifconfig | awk '
+            /^[a-zA-Z0-9]+:/ { iface = substr($1, 1, length($1)-1) }
+            $1 == "inet" && iface !~ /^lo/ { print $2; exit }
+        ')
+    fi
+
+    public_ip=$(curl -fsS --max-time 5 https://ifconfig.me || true)
+
+    echo "interface: ${iface:-none}"
+    echo "local IP:  ${local_ip:-unavailable}"
+    echo "public IP: ${public_ip:-unavailable}"
+}
+
+play() {
+    mpv "${@:-.}"
+}
+alias splay='play --shuffle'
+
 vaultBackupFunc() {
     # Ensure the vault variable is set and exists
     if [[ -z "${OBSIDIAN_VAULT}" ]] || [[ ! -d "${OBSIDIAN_VAULT}" ]]; then
@@ -158,11 +197,47 @@ vaultBackupFunc() {
 
     # Use a subshell (...) so you don't even need pushd/popd; 
     # it isolates the directory change completely.
+    backup_path1="${HOME}/Documents/obsidian-backups"
+    backup_path2="${ICLOUD_PATH}/obsidian-backups"
+    vault_parent_dir="$(dirname "${OBSIDIAN_VAULT}")"
+    vault_name="$(basename "${OBSIDIAN_VAULT}")"
+    filename="vault-$(date +%Y%m%d-%H%M%S).zip"
+    backup_file1="${backup_path1}/${filename}"
+    backup_file2="${backup_path2}/${filename}"
+    keep_count=10
+
+    mkdir -vp "${backup_path1}"
+    mkdir -vp "${backup_path2}"
+
+    # Ensure iCloud files are locally materialized before zipping
+    brctl download "${OBSIDIAN_VAULT}" 2>/dev/null || true
+
+    # Create the new archive inside backup_path
     (
-        cd "${OBSIDIAN_VAULT}/.." || exit 1
-        vault_name=$(basename "${OBSIDIAN_VAULT}")
-        zip -r "vault-$(date +%Y%m%d-%H%M%S).zip" "${vault_name}"
+        cd "${vault_parent_dir}"
+        zip -r "${backup_file1}" "${vault_name}"
+        zip -r "${backup_file2}" "${vault_name}"
     )
+
+    # Verify archive exists and is non-empty before rotating old backups
+    [[ -s "${backup_file1}" ]] || { echo "Backup1 archive missing or empty: ${backup_file1}" >&2; exit 1; }
+    [[ -s "${backup_file2}" ]] || { echo "Backup2 archive missing or empty: ${backup_file2}" >&2; exit 1; }
+
+    # List matching archives newest-first (Om = reverse modification time, N = nullglob)
+    backup1s_newest_first=("${backup_path1}"/vault-*.zip(omN))
+
+    if (( ${#backup1s_newest_first[@]} > keep_count )); then
+        old_backup1s=("${backup1s_newest_first[@]:$keep_count}")
+        mv -v "${old_backup1s[@]}" "${HOME}/.Trash/"
+    fi
+
+    # List matching archives newest-first (Om = reverse modification time, N = nullglob)
+    backup2s_newest_first=("${backup_path2}"/vault-*.zip(omN))
+
+    if (( ${#backup2s_newest_first[@]} > keep_count )); then
+        old_backup2s=("${backup2s_newest_first[@]:$keep_count}")
+        mv -v "${old_backup2s[@]}" "${HOME}/.Trash/"
+    fi
 }
 
 
@@ -981,4 +1056,7 @@ alias saveLastPlayed='saveLastPlayedFunc'
 
 echo
 echo "   UPDATED NED-MAC SETTINGS   on $(date +%Y-%m-%d\ %H:%M:%S)"
+echo
+echo "   $(uptime)"
+echo
 echo "END ${NED_MAC_PATH}"
