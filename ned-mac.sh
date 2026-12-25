@@ -176,7 +176,7 @@ ip() {
         ')
     fi
 
-    public_ip=$(curl -fsS --max-time 5 https://ifconfig.me || true)
+    public_ip=$(curl -fsS --max-time 2 https://ifconfig.me || true)
 
     echo "interface: ${iface:-none}"
     echo "local IP:  ${local_ip:-unavailable}"
@@ -1058,5 +1058,7 @@ echo
 echo "   UPDATED NED-MAC SETTINGS   on $(date +%Y-%m-%d\ %H:%M:%S)"
 echo
 echo "   $(uptime)"
+echo
+echo "   $(ip)"
 echo
 echo "END ${NED_MAC_PATH}"
